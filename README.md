@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/ui-preview/koocomic-v0.4.5.jpg" alt="KooComic·可漫 v0.4.5，离线续读、关书回书架和双线路更新" width="100%">
+  <img src="assets/ui-preview/koocomic-v0.4.6.jpg" alt="KooComic·可漫 v0.4.6，离线续读、关书回书架和双线路更新" width="100%">
 </p>
 
 # KooComic·可漫
