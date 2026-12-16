@@ -170,7 +170,7 @@ G_reader_settings = {
 }
 
 local Plugin = dofile("koocomic.koplugin/main.lua")
-assert(Plugin.version == "0.4.5.1")
+assert(Plugin.version == "0.4.6")
 local instance = Plugin:new{
     ui = { menu = { registerToMainMenu = function() end } },
 }
