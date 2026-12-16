@@ -80,4 +80,22 @@ library = Library:new(api, storage)
 failed, err = library:refresh()
 assert(failed == nil and err:find("重复", 1, true))
 
+-- Offline metadata stays usable and excludes signed URLs and credentials.
+local saved = { data = {}, account = function() return { api_key = "test", uin = 42 } end,
+    flush = function() end }
+api = { library = function()
+    return { data = { { file_md5 = "cached", vol_name = "测试漫画",
+        cover_url = "signed-cover", file_url = "signed-download", sess_key = "secret" } } }
+end }
+library = Library:new(api, storage, saved)
+assert(#assert(library:refresh()) == 1)
+assert(saved.data.library_cache.items[1].vol_name == "测试漫画")
+assert(saved.data.library_cache.items[1].cover_url == nil)
+assert(saved.data.library_cache.items[1].file_url == nil)
+assert(saved.data.library_cache.items[1].sess_key == nil)
+library = Library:new(api, storage, saved)
+assert(#assert(library:loadCached()) == 1)
+saved.account = function() return { api_key = "test", uin = 43 } end
+assert(library:loadCached() == nil)
+
 print("library pagination spec: OK")

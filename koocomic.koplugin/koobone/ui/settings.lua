@@ -1,6 +1,7 @@
 local ButtonDialog = require("ui/widget/buttondialog")
 local ConfirmBox = require("ui/widget/confirmbox")
 local InfoMessage = require("ui/widget/infomessage")
+local MultiInputDialog = require("ui/widget/multiinputdialog")
 local UIManager = require("ui/uimanager")
 local pathchooser_available, PathChooser = pcall(require, "ui/widget/pathchooser")
 
@@ -32,6 +33,7 @@ function SettingsUI.show(options)
         "横屏书架：" .. tostring(ui.landscape_columns) .. " 列 × " .. tostring(ui.landscape_rows) .. " 行",
         "界面文字：" .. text_size_label,
         "下载目录：" .. storage:downloadDir(),
+        "进入书架自动刷新：" .. (ui.auto_refresh_library and "开启" or "关闭"),
         "",
         "当前版本：v" .. version,
         "KOReader：" .. tostring(updater:koreaderVersion()),
@@ -111,6 +113,35 @@ function SettingsUI.show(options)
         directory_dialog = ButtonDialog:new{
             title = "漫画下载目录\n\n当前：" .. storage:downloadDir(),
             buttons = {
+                { { text = "新建自命名目录", callback = function()
+                    UIManager:close(directory_dialog)
+                    if downloader and downloader:isActive() then
+                        UIManager:show(InfoMessage:new{ text = "请等待当前下载任务结束。" })
+                        return
+                    end
+                    local name_dialog
+                    name_dialog = MultiInputDialog:new{
+                        title = "新下载目录名称（建在当前目录的同级）",
+                        fields = { { text = "", hint = "例如：我的漫画" } },
+                        buttons = { {
+                            { text = "取消", callback = function() UIManager:close(name_dialog) end },
+                            { text = "创建并切换", callback = function()
+                                local name = tostring(name_dialog:getFields()[1] or "")
+                                if name:match("^%s*$") or name == "." or name == ".."
+                                    or name:find("[/\\]") or name:find("%c") then
+                                    UIManager:show(InfoMessage:new{ text = "请输入不含斜杠的目录名称。" })
+                                    return
+                                end
+                                local parent = storage:downloadDir():match("^(.*)/[^/]+$")
+                                if not parent or parent == "" then return end
+                                UIManager:close(name_dialog)
+                                applyDirectory(parent .. "/" .. name)
+                            end },
+                        } },
+                    }
+                    UIManager:show(name_dialog)
+                    name_dialog:onShowKeyboard()
+                end } },
                 { { text = "选择新目录", callback = function()
                     UIManager:close(directory_dialog)
                     chooseDirectory()
@@ -128,9 +159,41 @@ function SettingsUI.show(options)
         }
         UIManager:show(directory_dialog)
     end
+    local source_id, source_label = updater:sourcePreference()
+    local function showSourceMenu()
+        local menu
+        local choices = {}
+        local function addChoice(id, label)
+            choices[#choices + 1] = {{
+                text = (source_id == id and "✓ " or "") .. label,
+                callback = function()
+                    state.source = id
+                    settings:flush()
+                    UIManager:close(menu)
+                    UIManager:close(dialog)
+                    SettingsUI.show(options)
+                end,
+            }}
+        end
+        addChoice("auto", "自动切换（推荐）")
+        for _, source in ipairs(updater:sources()) do
+            addChoice(source.id, source.label)
+        end
+        choices[#choices + 1] = {{ text = "取消", callback = function() UIManager:close(menu) end }}
+        menu = ButtonDialog:new{
+            title = "更新线路\n自动模式优先用上次成功的下载线路。\n手动指定后只使用所选线路。",
+            buttons = choices,
+        }
+        UIManager:show(menu)
+    end
     dialog = ButtonDialog:new{
         title = title,
         buttons = {
+            { { text = ui.auto_refresh_library and "进入书架自动刷新：开" or "进入书架自动刷新：关",
+                callback = function()
+                    ui.auto_refresh_library = not ui.auto_refresh_library
+                    applyUiChange()
+                end } },
             {
                 {
                     text = "竖屏列数：" .. tostring(ui.portrait_columns),
@@ -164,6 +227,10 @@ function SettingsUI.show(options)
                         UIManager:close(dialog)
                         updater_ui:check(true)
                     end,
+                },
+                {
+                    text = "更新线路：" .. (source_label:gsub("^GitHub ", "")),
+                    callback = showSourceMenu,
                 },
             },
             {

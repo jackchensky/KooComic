@@ -230,6 +230,89 @@ function ColorBlock:paintTo(bb, x, y)
     bb:paintRect(x, y, self.width, self.height, self.fallback)
 end
 
+-- Frosted-glass ledge. Instead of painting opaque stripes over the cover, it
+-- LIGHTENS the cover pixels already sitting in the buffer, so the artwork keeps
+-- showing through like real frosted glass. It must be painted AFTER the covers.
+-- FROST_STRENGTH is the single knob to tune on-device: higher = whiter glass.
+local FROST_STRENGTH = 0.55
+
+local FrostedShelf = Widget:extend{ width = 1, height = 1 }
+
+function FrostedShelf:getSize()
+    return Geom:new{ w = self.width, h = self.height }
+end
+
+function FrostedShelf:paintTo(bb, x, y)
+    local w, h = self.width, self.height
+    local frosted = false
+    if type(bb.lightenRect) == "function" then
+        -- Two bands: a light wash over the whole ledge, denser near the bottom
+        -- where the glass meets the shelf edge.
+        local lower = math.max(1, math.floor(h * 0.45))
+        frosted = pcall(function()
+            bb:lightenRect(x, y, w, h, FROST_STRENGTH)
+            bb:lightenRect(x, y + h - lower, w, lower, math.min(0.85, FROST_STRENGTH + 0.2))
+        end)
+    end
+    if not frosted then
+        -- Builds without lightenRect fall back to an opaque light plate: the
+        -- cover no longer shows through, but the ledge still reads cleanly.
+        bb:paintRect(x, y, w, h, LIGHT_GRAY)
+    end
+    -- Soft separation shadow riding just above the glass.
+    bb:paintRect(x, y - 1, w, 1, SHADOW_GRAY)
+    -- Plate outline: top highlight, bottom edge, and side rails.
+    bb:paintRect(x, y, w, 1, WHITE)
+    bb:paintRect(x, y + h - 1, w, 1, EDGE_GRAY)
+    bb:paintRect(x, y, 1, h, EDGE_GRAY)
+    bb:paintRect(x + w - 1, y, 1, h, EDGE_GRAY)
+end
+
+local function gray(value, fallback)
+    if type(Blitbuffer.Color8) ~= "function" then return fallback end
+    local ok, color = pcall(Blitbuffer.Color8, value)
+    return ok and color or fallback
+end
+
+-- Floating shelf board under the "正在阅读" hero: a top surface narrowing
+-- towards the back, a front face with rounded ends, and a stepped drop shadow.
+-- Hard gray steps survive e-ink quantisation better than a smooth gradient.
+-- The top surface is light gray, not white, so it still reads on a white page;
+-- it is painted before the book, which then stands on it.
+local ShelfBoard = Widget:extend{ width = 1, top_h = 3, front_h = 5, shadow_h = 5 }
+
+function ShelfBoard:getSize()
+    return Geom:new{ w = self.width, h = self.top_h + self.front_h + self.shadow_h }
+end
+
+function ShelfBoard:paintTo(bb, x, y)
+    local w, top_h, front_h, shadow_h = self.width, self.top_h, self.front_h, self.shadow_h
+    for row = 0, top_h - 1 do
+        local inset = (top_h - row) * 2
+        bb:paintRect(x + inset, y + row, math.max(1, w - inset * 2), 1,
+            row == 0 and gray(0xBB, EDGE_GRAY) or gray(0xEE, LIGHT_GRAY))
+    end
+    local front_y = y + top_h
+    for row = 0, front_h - 1 do
+        local inset = 0
+        if row == 0 or row == front_h - 1 then inset = 2
+        elseif row == 1 or row == front_h - 2 then inset = 1 end
+        local color = gray(0xDD, LIGHT_GRAY)
+        if row == 0 then color = WHITE
+        elseif row == front_h - 1 then color = gray(0xAA, EDGE_GRAY) end
+        bb:paintRect(x + inset, front_y + row, math.max(1, w - inset * 2), 1, color)
+    end
+    local shadow_y = front_y + front_h
+    for row = 0, shadow_h - 1 do
+        local t = (row + 1) / (shadow_h + 1)
+        local value = math.floor(0xA0 + (0xF2 - 0xA0) * t + 0.5)
+        local inset = dp(4) + row * dp(3)
+        if w - inset * 2 > 0 then
+            bb:paintRect(x + inset, shadow_y + row, w - inset * 2, 1, gray(value, SHADOW_GRAY))
+        end
+    end
+end
+
 local PlaceholderCover = WidgetContainer:extend{
     width = 1,
     height = 1,
@@ -390,7 +473,47 @@ local function openBook(item, width, height)
     return layer
 end
 
+-- Fore-edge of the page block peeking out right of a closed cover: alternating
+-- light and mid gray columns (no white, which would vanish on the white page),
+-- each one a step shorter, so the volume has thickness.
+local PageEdges = Widget:extend{ width = 1, height = 1, depth = 3 }
+
+function PageEdges:getSize()
+    return Geom:new{ w = self.width, h = self.height }
+end
+
+function PageEdges:paintTo(bb, x, y)
+    local d = self.depth
+    for col = 0, d - 1 do
+        local inset = col + 1
+        local color = (col == d - 1 or col % 2 == 1) and EDGE_GRAY or LIGHT_GRAY
+        bb:paintRect(x + self.width - d + col, y + inset, 1,
+            math.max(1, self.height - inset * 2), color)
+    end
+end
+
+-- Not started yet: a closed volume standing on the hero shelf, flat like the
+-- grid covers below. No curve and no title page; the text beside it says it all.
+local function closedBook(item, width, height)
+    local depth = math.max(2, dp(3))
+    local cover_w = math.max(1, width - depth)
+    local layer = OverlapGroup:new{
+        dimen = Geom:new{ w = width, h = height }, allow_mirroring = false,
+    }
+    layer[1] = PageEdges:new{ width = width, height = height, depth = depth }
+    layer[2] = OffsetContainer:new{ x_off = 0, y_off = 0,
+        coverImage(item and item._koobone_cover_path, cover_w, height)
+            or PlaceholderCover:new{ width = cover_w, height = height, title = "", volume = "" },
+    }
+    return layer
+end
+
 local function progressPercent(item)
+    -- Prefer KOReader's local reading progress (set by bookshelf.lua from the
+    -- sidecar) over the KOOBONE server value, so "已读 X%" matches what the
+    -- reader actually read on this device.
+    local local_pct = tonumber(item._koobone_local_percent)
+    if local_pct then return math.max(0, math.min(100, math.floor(local_pct + 0.5))) end
     local current = tonumber(item.last_readpage) or 0
     local total = tonumber(item.count_page) or 0
     if total <= 0 or current <= 0 then return 0 end
@@ -705,7 +828,7 @@ function GridShelf:_buildBottomNav(layers, width, y, height)
         nav("book-open-active", "书架", cell, true, nil),
         nav("download", "下载", cell, false, self.options.on_downloads),
         nav("user-round", "账号", cell, false, self.options.on_account),
-        nav("settings", "设置", last, false, self.options.on_settings),
+        nav("sliders-horizontal", "设置", last, false, self.options.on_settings),
     })
     self:_add(layers, 0, y,
         ColorBlock:new{ width = width, height = dp(1), color = theme.line, fallback = LIGHT_GRAY })
@@ -721,12 +844,27 @@ function GridShelf:_buildHero(layers, margin, width, y, height, columns, card_w,
     if not item then mode = "empty" end
     local is_reading = mode == "reading" and item ~= nil
     local shelf_y = y + height - dp(10)
+    -- Board first: the book is painted over its top surface and stands on it.
+    local board_top_h = dp(4)
+    self:_add(layers, margin, shelf_y,
+        ShelfBoard:new{ width = width, top_h = board_top_h, front_h = dp(4), shadow_h = dp(5) })
+    local rest_y = shelf_y + board_top_h - dp(1)
     local book_x = margin + math.floor((card_w - shelf_cover_w) / 2)
     local book_w = math.max(1, math.floor(math.min(shelf_cover_w * 1.8,
         math.max(1, height - dp(28)) * 400 / 280)))
     local book_h = math.max(1, math.floor(book_w * 280 / 400 + 0.5))
-    local book_y = shelf_y - dp(3) - book_h
-    self:_add(layers, book_x, book_y, openBook(item, book_w, book_h))
+    -- The hard cover's lowest point is y = 262 of the 280-high artwork; the
+    -- rest is the soft contact shadow, which falls onto the board.
+    local book_y = rest_y - math.floor(book_h * 262 / 280 + 0.5)
+    if mode == "start" then
+        -- Centred in the open book's footprint, so the text column never moves.
+        local closed_h = math.max(1, rest_y - y - dp(8))
+        local closed_w = math.min(book_w, math.floor(closed_h * 0.70) + math.max(2, dp(3)))
+        self:_add(layers, book_x + math.floor((book_w - closed_w) / 2), rest_y - closed_h,
+            closedBook(item, closed_w, closed_h))
+    else
+        self:_add(layers, book_x, book_y, openBook(item, book_w, book_h))
+    end
     local hero_right = margin + (columns - 1) * (card_w + gap_x) +
         math.floor((card_w + shelf_cover_w) / 2)
     self.layout.hero_right = hero_right
@@ -859,15 +997,6 @@ function GridShelf:_buildHero(layers, margin, width, y, height, columns, card_w,
     self.layout.hero_detail_second_width = math.floor(info_w * 0.67)
     self.layout.hero_content_top = label_y
     self.layout.hero_content_bottom = content_bottom
-
-    self:_add(layers, margin, shelf_y + dp(5),
-        ColorBlock:new{ width = width, height = dp(3),
-            color = theme.shelf_shadow, fallback = SHADOW_GRAY })
-    self:_add(layers, margin, shelf_y,
-        ColorBlock:new{ width = width, height = dp(5), color = theme.shelf, fallback = LIGHT_GRAY })
-    self:_add(layers, margin, shelf_y + dp(4),
-        ColorBlock:new{ width = width, height = dp(2),
-            color = theme.shelf_edge, fallback = EDGE_GRAY })
 end
 
 function GridShelf:_build()
@@ -933,18 +1062,9 @@ function GridShelf:_build()
 
     local first = (self.page - 1) * self.perpage + 1
     local last = math.min(#self.options.books, first + self.perpage - 1)
-    for row = 0, rows - 1 do
-        local shelf_y = grid_y + row * (card_h + grid_gap_y) + card_style.shelf_y
-        self:_add(layers, margin, shelf_y + card_style.title_h + dp(1),
-            ColorBlock:new{ width = content_w, height = dp(3),
-                color = theme.shelf_shadow, fallback = SHADOW_GRAY })
-        self:_add(layers, margin, shelf_y,
-            ColorBlock:new{ width = content_w, height = card_style.title_h,
-                color = theme.shelf, fallback = LIGHT_GRAY })
-        self:_add(layers, margin, shelf_y + card_style.title_h - dp(1),
-            ColorBlock:new{ width = content_w, height = dp(2),
-                color = theme.shelf_edge, fallback = EDGE_GRAY })
-    end
+    -- Titles now sit on the page background (white) like the design mock, so the
+    -- old gray board behind each title row is gone. The frosted ledge below is
+    -- the only shelf element, and it is drawn on top of the covers further down.
     local slot = 0
     for index = first, last do
         local row = math.floor(slot / columns)
@@ -957,6 +1077,16 @@ function GridShelf:_build()
                 if self.options.on_select then self.options.on_select(item) end
             end))
         slot = slot + 1
+    end
+    -- Frosted ledge over the bottom of each cover row. Its height scales with
+    -- the cover so it always overlaps roughly the lower third, like the mock,
+    -- and its bottom edge sits just above the title.
+    local frost_cover_h = math.max(1, card_style.shelf_y - dp(5))
+    local frost_h = math.max(dp(22), math.min(dp(44), math.floor(frost_cover_h * 0.32)))
+    for row = 0, rows - 1 do
+        local shelf_y = grid_y + row * (card_h + grid_gap_y) + card_style.shelf_y
+        self:_add(layers, margin, shelf_y - dp(2) - frost_h,
+            FrostedShelf:new{ width = content_w, height = frost_h })
     end
     if #self.options.books == 0 then
         self:_add(layers, margin, grid_y,
@@ -1068,6 +1198,13 @@ end
 function GridShelf:onShow()
     UIManager:setDirty(self, "full")
     self:_notifyPage()
+end
+
+-- Like KOReader's FileManager, leave the stack when a book opens instead of
+-- lingering (with its decoded covers) underneath the reader.
+function GridShelf:onShowingReader()
+    self.closing_for_reader = true
+    self:_close()
 end
 
 function GridShelf:onCloseWidget()

@@ -38,14 +38,18 @@ function UpdaterUI:install(release)
     }
     dialog:show()
     UIManager:scheduleIn(0.15, function()
-        local ok, err = self.updater:install(release, function(state)
-            dialog:setProgress{
-                stage = state.stage,
-                current = state.percent,
-                total = 100,
-            }
+        local called, ok, err = pcall(self.updater.install, self.updater, release, function(state)
+            if state.current ~= nil then
+                dialog:setProgress(state)
+            else
+                dialog:setStage(state.stage)
+            end
         end)
         dialog:close()
+        if not called then
+            UIManager:show(InfoMessage:new{ text = "更新过程中发生异常，请检查存储空间和插件目录。" })
+            return
+        end
         if not ok then
             UIManager:show(InfoMessage:new{ text = "更新失败：\n" .. tostring(err) })
             return

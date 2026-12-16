@@ -75,7 +75,9 @@ function Surface.render(width, height, sw, sh, sample, write, side)
                     local w01, w11 = (1-ax)*ay, ax*ay
                     local gutter, outside = side == "right" and (1-s) or s,
                         side == "right" and s or (1-s)
-                    local shade = 1 - .18*gutter^6 - .04*outside^8
+                    -- Darken towards the spine strongly enough to survive
+                    -- e-ink quantisation; keep the outer edge only faintly shaded.
+                    local shade = 1 - .42*gutter^4 - .04*outside^8
                     write(x,y,
                         floor((r00*w00+r10*w10+r01*w01+r11*w11)*shade+.5),
                         floor((g00*w00+g10*w10+g01*w01+g11*w11)*shade+.5),

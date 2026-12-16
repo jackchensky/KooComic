@@ -1,18 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280">
 <!-- Original KooComic artwork. AGPL-3.0-only. Content slots: left 44,43,130,179; right 226,43,130,179. -->
 <defs>
- <linearGradient id="left" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b5b5b5"/><stop offset=".10" stop-color="#ffffff"/><stop offset=".81" stop-color="#ffffff"/><stop offset="1" stop-color="#b5b5b5"/></linearGradient>
- <linearGradient id="right" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b5b5b5"/><stop offset=".19" stop-color="#ffffff"/><stop offset=".90" stop-color="#ffffff"/><stop offset="1" stop-color="#b5b5b5"/></linearGradient>
+ <linearGradient id="left" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c4c4c4"/><stop offset=".08" stop-color="#ffffff"/><stop offset=".68" stop-color="#ffffff"/><stop offset=".86" stop-color="#e2e2e2"/><stop offset="1" stop-color="#8e8e8e"/></linearGradient>
+ <linearGradient id="right" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8e8e8e"/><stop offset=".14" stop-color="#e2e2e2"/><stop offset=".32" stop-color="#ffffff"/><stop offset=".92" stop-color="#ffffff"/><stop offset="1" stop-color="#c4c4c4"/></linearGradient>
 </defs>
-<ellipse cx="200" cy="260" rx="188" ry="11" fill="#252525" opacity=".07"/>
-<ellipse cx="200" cy="257" rx="177" ry="8" fill="#252525" opacity=".13"/>
-<path d="M25 34 Q111 16 198 42 Q288 16 375 34 L390 248 Q294 234 207 259 L193 259 Q106 234 10 248 Z" fill="#666666"/>
-<path d="M27 30 Q111 13 198 39 Q289 13 373 30 L385 241 Q290 227 201 252 Q110 227 15 241 Z" fill="#aaa9a7" stroke="#b2b2b2" stroke-width="1.4"/>
-<path d="M24 231 Q110 217 198 245 M22 235 Q110 221 198 249 M202 245 Q290 217 376 231 M202 249 Q290 221 378 235" fill="none" stroke="#ffffff" stroke-width="2"/>
-<path d="M30 26 Q111 6 198 35 L198 243 Q108 219 18 236 Z" fill="url(#left)" stroke="#b2b2b2" stroke-width="1.4"/>
-<path d="M202 35 Q289 6 370 26 L382 236 Q292 219 202 243 Z" fill="url(#right)" stroke="#b2b2b2" stroke-width="1.4"/>
+<ellipse cx="200" cy="262" rx="190" ry="11" fill="#252525" opacity=".08"/>
+<ellipse cx="200" cy="259" rx="178" ry="8" fill="#252525" opacity=".16"/>
+<path d="M25 34 Q111 16 198 42 Q288 16 375 34 L392 250 Q294 236 207 262 L193 262 Q106 236 8 250 Z" fill="#555555"/>
+<!-- stacked page edges, back to front -->
+<path d="M24 34 Q111 14 198 43 L198 253 Q108 229 10 246 Z" fill="#ffffff" stroke="#8a8a8a" stroke-width="1"/>
+<path d="M376 34 Q289 14 202 43 L202 253 Q292 229 390 246 Z" fill="#ffffff" stroke="#8a8a8a" stroke-width="1"/>
+<path d="M25.5 32 Q111 12 198 41 L198 250.5 Q108 226.5 12 243.5 Z" fill="#ffffff" stroke="#9c9c9c" stroke-width="1"/>
+<path d="M374.5 32 Q289 12 202 41 L202 250.5 Q292 226.5 388 243.5 Z" fill="#ffffff" stroke="#9c9c9c" stroke-width="1"/>
+<path d="M27 30 Q111 10 198 39 L198 248 Q108 224 14 241 Z" fill="#ffffff" stroke="#aaaaaa" stroke-width="1"/>
+<path d="M373 30 Q289 10 202 39 L202 248 Q292 224 386 241 Z" fill="#ffffff" stroke="#aaaaaa" stroke-width="1"/>
+<path d="M28.5 28 Q111 8 198 37 L198 245.5 Q108 221.5 16 238.5 Z" fill="#ffffff" stroke="#b6b6b6" stroke-width="1"/>
+<path d="M371.5 28 Q289 8 202 37 L202 245.5 Q292 221.5 384 238.5 Z" fill="#ffffff" stroke="#b6b6b6" stroke-width="1"/>
+<!-- top pages -->
+<path d="M30 26 Q111 6 198 35 L198 243 Q108 219 18 236 Z" fill="url(#left)" stroke="#9a9a9a" stroke-width="1.4"/>
+<path d="M202 35 Q289 6 370 26 L382 236 Q292 219 202 243 Z" fill="url(#right)" stroke="#9a9a9a" stroke-width="1.4"/>
 <path d="M34 30 Q112 11 194 39 M206 39 Q288 11 366 30" fill="none" stroke="#ffffff" stroke-width="2.5"/>
-<path d="M198 35 Q200 109 198 243 Q200 247 202 243 Q200 109 202 35" fill="#747474"/>
-<path d="M193 40 Q195 142 193 237 M207 40 Q205 142 207 237" fill="none" stroke="#ffffff" stroke-width="1.7" opacity=".8"/>
-<path d="M24 234 Q109 217 194 241 M206 241 Q291 217 376 234" fill="none" stroke="#b2b2b2" stroke-width="1.5"/>
+<!-- gutter -->
+<path d="M196 34 Q200 109 196 245 Q200 252 204 245 Q200 109 204 34" fill="#3a3a3a"/>
 </svg>

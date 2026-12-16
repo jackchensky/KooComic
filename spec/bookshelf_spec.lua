@@ -1,5 +1,6 @@
 package.path = "./koocomic.koplugin/?.lua;./koocomic.koplugin/?/init.lua;" .. package.path
 
+package.preload["docsettings"] = function() return { hasSidecarFile = function() return false end } end
 local shown = {}
 local function widget()
     return {

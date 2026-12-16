@@ -1,5 +1,6 @@
 package.path = "./koocomic.koplugin/?.lua;./koocomic.koplugin/?/init.lua;" .. package.path
 
+package.preload["docsettings"] = function() return { hasSidecarFile = function() return false end } end
 local function widget()
     return { new = function(_, fields) return fields or {} end }
 end
@@ -61,6 +62,7 @@ local settings = {
     flush = function() end,
 }
 local storage = {
+    itemPath = function(_, item) return item.file_md5 .. ".epub" end,
     isDownloaded = function(_, item)
         return item.file_md5 == "slam-1" or item.file_md5 == "hunter-1"
     end,

@@ -151,7 +151,7 @@ function DownloadDialog:setProgress(state)
         rows[#rows + 1] = line
     end
     self.status_widget:setText(table.concat(rows, "\n"))
-    self:_redraw(ratio >= 1)
+    self:_redraw(state.force or ratio >= 1)
 end
 
 function DownloadDialog:setStage(text)

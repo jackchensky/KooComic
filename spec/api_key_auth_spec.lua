@@ -46,7 +46,7 @@ decoded[#decoded+1] = { data = {} }
 local shelf = assert(api:library(49, 2))
 assert(type(shelf.data) == "table")
 assert(requests[2].headers["X-KB-INFO"] == "temporary-session")
-assert(requests[2].headers["X-KB-FROM"] == "KooComic/0.4.3 (KOReader)")
+assert(requests[2].headers["X-KB-FROM"] == "KooComic/" .. require("koobone.plugin_version").version .. " (KOReader)")
 assert(requests[2].url:match("^https://www%.koobone%.com/vol_list%.php"))
 assert(requests[2].url:find("limit=49", 1, true))
 assert(requests[2].url:find("p=2", 1, true))

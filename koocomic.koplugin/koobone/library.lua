@@ -6,13 +6,53 @@ Library.__index = Library
 -- not require one oversized response on memory-constrained Kindle devices.
 Library.PAGE_SIZE = 49
 
-function Library:new(api, storage)
+function Library:new(api, storage, settings)
     return setmetatable({
         api = assert(api, "api required"),
         storage = assert(storage, "storage required"),
+        settings = settings,
         items = {},
         fetched_at = 0,
     }, self)
+end
+
+-- Persist only display metadata. Never cache signed download/cover URLs or
+-- authentication fields from the API response.
+local cached_fields = { "file_md5", "vol_id", "vol_name", "vol_series",
+    "vol_author", "vol_index", "volume", "vol_no", "last_readpage",
+    "count_page", "file_size", "file_type" }
+
+function Library:loadCached()
+    if not self.settings then return nil end
+    local account = self.settings:account()
+    local cache = self.settings.data.library_cache
+    if not account.api_key or not account.uin or type(cache) ~= "table"
+        or tostring(cache.uin) ~= tostring(account.uin)
+        or type(cache.items) ~= "table" then return nil end
+    self.items = cache.items
+    self.fetched_at = tonumber(cache.fetched_at) or 0
+    return self.items
+end
+
+function Library:_saveCache()
+    if not self.settings then return end
+    local account = self.settings:account()
+    if not account.api_key or not account.uin then return end
+    local safe_items = {}
+    for _, item in ipairs(self.items) do
+        local safe = {}
+        for _, field in ipairs(cached_fields) do
+            local value = item[field]
+            if type(value) == "string" or type(value) == "number" then
+                safe[field] = value
+            end
+        end
+        safe_items[#safe_items + 1] = safe
+    end
+    self.settings.data.library_cache = {
+        uin = tostring(account.uin), fetched_at = self.fetched_at, items = safe_items,
+    }
+    self.settings:flush()
 end
 
 function Library:refresh()
@@ -69,6 +109,7 @@ function Library:refresh()
 
     self.items = items
     self.fetched_at = os.time()
+    self:_saveCache()
     return self.items, summary
 end
 

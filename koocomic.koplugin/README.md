@@ -1,4 +1,4 @@
-# KooComic·可漫 for KOReader v0.4.3
+# KooComic·可漫 for KOReader v0.4.5
 
 KooComic·可漫由 Jackchen 独立开发和维护，依照 KOOBONE 提供的 API Key 接口方案连接用户个人漫画书库，让用户可以在 Kindle/KOReader 上浏览、下载并阅读自己的漫画。
 
@@ -7,6 +7,10 @@ KooComic·可漫由 Jackchen 独立开发和维护，依照 KOOBONE 提供的 AP
 本插件不是 KOOBONE 官方客户端。插件的界面、功能、发布与后续维护由本项目独立负责；KOOBONE 名称用于说明所连接的服务与接口来源。
 
 ## 主要功能
+
+- 联网成功刷新一次后，同一账号可离线进入缓存书架，打开已下载漫画。可在设置中关闭进入书架时的自动刷新。
+- 记住上次使用的快捷筛选。顶部优先显示最近阅读的漫画和本机进度。从可漫开书后，点阅读菜单的文件夹按钮可返回可漫书架。
+- 在下载目录设置里可新建自命名目录，旧文件不会被移动。
 
 - 保留旧版设置和下载记录；首次使用新认证方式需要输入 KOOBONE API Key。
 - API Key 保存在本机，用于获取和自动续期短期会话，无需向插件输入账号密码。
@@ -45,14 +49,18 @@ koreader/plugins/
 
 ## 在线更新
 
-插件通过公开 GitHub Release 下载更新，并从 GitHub Pages 读取固定版本清单。当前地址配置在 `koobone/plugin_version.lua`：
+在「设置 → 更新线路」中，可以选择自动切换、GitHub Releases 或 GitHub Pages。指定线路后，检查版本和下载安装包都只使用该线路。此设置不影响漫画下载。
+
+自动模式先从 Pages 检查版本，网络请求失败时尝试 Releases 的最新版本清单。首次下载安装包优先走 Releases，以后优先使用上次成功安装的线路。遇到超时等临时错误，同一线路最多重试一次，再尝试下一条。重试从零开始，进度按当次实际收到的字节计算。两条线路都依赖 GitHub。
+
+地址配置在 `koobone/plugin_version.lua`，新增镜像需在代码中登记 HTTPS 前缀，镜像根目录放置同一份 `update.json` 和对应版本的 ZIP。
 
 ```lua
 manifest_url = "https://jackchensky.github.io/KooComic/update.json"
 release_prefix = "https://github.com/jackchensky/KooComic/releases/download/"
 ```
 
-自动检查只读取版本清单；下载和安装新版本前仍会要求用户确认，并校验文件大小和 SHA-256。
+自动检查只读取版本清单。确认更新后才会下载，安装前校验文件大小、SHA-256、目录结构和版本。校验失败时停止安装，原插件保持不变。完整重启 KOReader 后新版本生效。
 
 ## 安全说明
 

@@ -13,7 +13,16 @@ package.preload["ui/uimanager"] = function() return ui end
 package.preload["ui/widget/infomessage"] = function() return widget("info") end
 package.preload["ui/widget/confirmbox"] = function() return widget("confirm") end
 package.preload["ui/widget/textviewer"] = function() return widget("viewer") end
-package.preload["koobone.ui.download_dialog"] = function() return widget("download") end
+local drawn = {}
+package.preload["koobone.ui.download_dialog"] = function()
+    return {new=function()
+        return {
+            show=function() end, close=function() drawn.closed = true end,
+            setProgress=function(_, state) drawn[#drawn+1] = state end,
+            setStage=function(_, text) drawn.stage = text end,
+        }
+    end}
+end
 package.preload["socket"] = function() return {} end
 local UpdaterUI = require("koobone.ui.updater")
 local Util = require("koobone.util")
@@ -62,4 +71,21 @@ next_job()
 assert(closed[#closed] == waiting)
 next_job()
 assert(shown[#shown].kind == "info" and shown[#shown].text:find("失败", 1, true))
+local installer = UpdaterUI:new{updater = updater, downloader = {isActive=function() return false end}}
+updater.install = function(_, _, notify)
+    notify{stage="连接", current=0, total=86798, force=true}
+    notify{stage="下载", current=4096, total=86798}
+    notify{stage="校验"}
+    return true
+end
+installer:install(release)
+next_job()
+assert(drawn[1].current == 0 and drawn[1].force)
+assert(drawn[2].current == 4096 and drawn[2].total == 86798)
+assert(drawn.stage == "校验" and drawn.closed and shown[#shown].kind == "confirm")
+drawn = {}
+updater.install = function() error("test failure") end
+installer:install(release)
+next_job()
+assert(drawn.closed and shown[#shown].kind == "info")
 print("updater UI spec: OK")

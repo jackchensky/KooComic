@@ -42,7 +42,9 @@ assert(settings:account().password == "local-test-only")
 assert(settings:ui().portrait_columns == 4)
 assert(settings:ui().portrait_rows == 3)
 assert(settings:ui().text_size == "large")
-assert(settings.data.schema_version == 5)
+assert(settings.data.schema_version == 6)
+assert(settings:ui().auto_refresh_library == true)
+assert(settings:ui().last_filter == "all")
 assert(settings:ui().quick_filters.works == true)
 assert(settings:ui().quick_filters.downloaded == true)
 assert(settings:ui().quick_filters.not_downloaded == true)
@@ -67,6 +69,7 @@ files["/settings/existing.lua"] = {
 }
 local existing = Settings:new("/settings/existing.lua")
 assert(existing:update().auto_check_enabled == false)
+assert(existing:update().source == "auto" and existing:update().last_source == "")
 assert(existing:ui().portrait_columns == 4 and existing:ui().portrait_rows == 3)
 
 print("settings migration spec: OK")

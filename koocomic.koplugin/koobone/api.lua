@@ -408,10 +408,13 @@ end
 function Api:download(url, part_path, options)
     options = options or {}
     local handle, open_err = io.open(part_path, "wb")
-    if not handle then return nil, open_err or "无法创建临时文件" end
+    if not handle then return nil, open_err or "无法创建临时文件", 0, "local" end
     local received = 0
     local total_hint = tonumber(options.total) or 0
     local cancelled = false
+    -- Socket timeouts can reset between reads. Bound slow, trickling updates too.
+    local deadline = options.total_timeout and options.total_timeout > 0
+        and os.time() + options.total_timeout
     local sink_error
     local function sink(chunk, err)
         if chunk then
@@ -419,12 +422,19 @@ function Api:download(url, part_path, options)
                 cancelled = true
                 return nil, "cancelled"
             end
+            if deadline and os.time() >= deadline then
+                sink_error = "timeout"
+                return nil, sink_error
+            end
             if tonumber(options.max_bytes) and received + #chunk > options.max_bytes then
                 sink_error = "download exceeds size limit"
                 return nil, sink_error
             end
             local ok, write_err = handle:write(chunk)
-            if not ok then return nil, write_err end
+            if not ok then
+                sink_error = write_err or "无法写入临时文件"
+                return nil, sink_error
+            end
             received = received + #chunk
             if options.on_progress then options.on_progress(received, total_hint) end
         end
@@ -442,12 +452,14 @@ function Api:download(url, part_path, options)
             ["Referer"] = self.BASE .. "/",
         },
         sink = sink,
-        block_timeout = socketutil.FILE_BLOCK_TIMEOUT,
-        total_timeout = -1,
+        block_timeout = options.block_timeout or socketutil.FILE_BLOCK_TIMEOUT,
+        total_timeout = options.total_timeout or -1,
     }
-    handle:close()
-    if cancelled then return nil, "cancelled", received end
-    if sink_error then return nil, sink_error, received end
+    local closed, close_err = handle:close()
+    if cancelled then return nil, "cancelled", received, "cancelled" end
+    if sink_error == "timeout" then return nil, sink_error, received end
+    if sink_error then return nil, sink_error, received, "local" end
+    if not closed then return nil, close_err or "无法保存临时文件", received, "local" end
     if not response then return nil, err, received end
     if response.code ~= 200 then return nil, "HTTP " .. tostring(response.code), received end
     if received <= 0 then return nil, "下载内容为空", received end

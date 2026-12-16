@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/koocomic-social-preview.jpg" alt="KooComic·可漫 — KOReader 漫画书架" width="100%">
+  <img src="assets/ui-preview/koocomic-v0.4.5.jpg" alt="KooComic·可漫 v0.4.5，离线续读、关书回书架和双线路更新" width="100%">
 </p>
 
 # KooComic·可漫
@@ -8,6 +8,7 @@
 [![Latest release](https://img.shields.io/github/v/release/jackchensky/KooComic?label=release)](https://github.com/jackchensky/KooComic/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/jackchensky/KooComic?style=flat&label=stars)](https://github.com/jackchensky/KooComic/stargazers)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+[![支持可漫](https://img.shields.io/badge/♡-支持可漫-873917?labelColor=69412e)](SPONSOR.md)
 
 KooComic·可漫由 Jackchen 独立开发和维护，依照 KOOBONE 提供的 API Key 接口方案连接用户个人漫画书库，让你可以在 Kindle/KOReader 上浏览封面书架、下载 EPUB 并直接阅读。
 
@@ -17,6 +18,22 @@ KooComic·可漫由 Jackchen 独立开发和维护，依照 KOOBONE 提供的 AP
 
 > ⭐ 如果 Koo可漫对你有帮助，欢迎为项目点亮一个 **Star**。你的支持能帮助更多 KOReader 用户发现它，也能让我们知道这个插件值得继续维护。想及时收到新版通知，可以选择 GitHub 的 **Watch → Custom → Releases**，或在插件内使用版本检查。
 
+## v0.4.5 · 带着漫画离线出门
+
+[下载 v0.4.5 安装包](https://github.com/jackchensky/KooComic/releases/download/v0.4.5/koocomic.koplugin-v0.4.5.zip) · [完整更新说明](https://github.com/jackchensky/KooComic/releases/tag/v0.4.5) · [支持可漫](SPONSOR.md)
+
+升级并完整重启 KOReader 后，先用自己的账号联网刷新一次书架，下载好想看的漫画。下次即使没有 Wi-Fi，也能打开上次缓存的书架，在「已下载」里接着看。新书下载和刷新书库需要联网。
+
+<p align="center">
+  <a href="assets/ui-preview/bookshelf-v0.4.5.png"><img src="assets/ui-preview/bookshelf-v0.4.5.png" width="420" alt="可漫新版书架，顶部继续阅读区、四列漫画封面与磨砂隔板"></a>
+  <br><sub>v0.4.5 书架界面示意，点击查看高清图。墨水屏的灰阶和排版因设备而异。</sub>
+</p>
+
+- **新书架**　封面下缘增加磨砂隔板，顶部的书会随阅读状态合起或展开。「正在阅读」优先展示最近阅读的漫画和本机进度。
+- **关书回书架**　从可漫打开漫画，点阅读菜单顶部的文件夹即可回到可漫。再点书架右上角的 × 返回原界面。从其他入口打开的书仍按原方式返回。
+- **记住筛选**　下次进入会沿用上次选中的快捷标签。「设置」里可以关闭「进入书架自动刷新」，按需点右上角刷新。
+- **新建下载目录**　在「设置 → 下载目录 → 新建自命名目录」中为新下载选择位置，已有漫画保留在原处。
+
 ## 功能亮点
 
 - 墨水屏友好的封面书架，自适应横竖屏并可调整行列数和文字大小。
@@ -24,10 +41,10 @@ KooComic·可漫由 Jackchen 独立开发和维护，依照 KOOBONE 提供的 AP
 - 流式下载 EPUB，显示百分比、大小、速度和预计剩余时间。
 - 通过 KOOBONE API Key 连接个人书库；密钥保存在 Kindle 本机，连接成功后无需重复输入，可随时更换密钥或退出账号。
 - 封面本地缓存、下载管理和旧版 KOReader 的列表界面回退；可删除本地漫画、清理失效记录及未完成临时文件。
-- 通过 GitHub Release 在线更新，安装前校验文件大小和 SHA-256，失败时尝试回滚。
+- 支持 GitHub Releases 和 GitHub Pages 双线路在线更新，安装前校验文件大小和 SHA-256，启用失败时尝试回滚。
 - 新安装默认每天检查一次新版本；每天最多提醒一次，连续三次选择“稍后更新”后停止自动弹窗，仍可手动检查。下载和安装始终需要用户确认。
 
-当前公开版本为 **v0.4.3**。插件已在 Kindle/KOReader 真机上持续迭代，但设备型号、KOReader 版本和 KOOBONE 接口都可能影响兼容性，欢迎提交脱敏后的测试反馈。
+不同设备、KOReader 版本和网络环境可能影响兼容性，欢迎提交脱敏后的测试反馈。
 
 ## v0.4.3 书库完整加载修复
 
@@ -71,7 +88,9 @@ v0.4.2 不只是登录修复，而是从认证、书架到本地文件管理的�
 
 ## 在线更新
 
-插件从 GitHub Pages 读取固定版本清单，并通过 GitHub Release 下载更新包。发现新版本后，会先询问是否更新；只有确认后才会下载、校验和安装。
+在「Koo可漫 → 设置 → 检查更新」中确认安装，完成后请完整重启 KOReader。v0.4.5 起可在「设置 → 更新线路」选择自动切换、GitHub Releases 或 GitHub Pages。自动模式会在遇到临时网络错误时重试，并优先使用上次成功安装的下载线路。两条线路均由 GitHub 提供。
+
+**从 v0.4.3 升级时仍走旧版线路。** 如果多次超时，请手动下载安装包并按上方说明安装。升级前请备份插件目录和本机设置，勿公开含有 API Key 的设置文件。
 
 在线更新地址、更新提醒规则和完整功能说明见 [`koocomic.koplugin/README.md`](koocomic.koplugin/README.md)。开发与真机验证进度见 [`PROJECT_STATUS.md`](PROJECT_STATUS.md)。
 
@@ -92,6 +111,22 @@ v0.4.2 不只是登录修复，而是从认证、书架到本地文件管理的�
 **KooComic·可漫** is an independently developed KOReader connector that uses the API Key interface scheme provided by KOOBONE to access the user's personal comic library. It provides an e-ink-friendly cover shelf, search and filters, EPUB downloads with progress, local cover caching, account controls, adaptive layouts, and verified in-app updates. It is not a KOOBONE official client; its interface, features, releases, and support are maintained by this project.
 
 Install it from KOReader Storefront, or download the latest package from [GitHub Releases](https://github.com/jackchensky/KooComic/releases/latest). Device compatibility may vary; privacy-safe reports are welcome in [Issues](https://github.com/jackchensky/KooComic/issues).
+
+## ☕ 给可漫的算力回回血
+
+我做可漫的初衷很简单，就是想在 Kindle 上舒舒服服地看漫画。如果可漫也让你多拿起了几次 Kindle，欢迎请我喝杯咖啡，帮忙分担开发时的 AI 算力和真机测试费用。
+
+<p align="center">
+  <a href="SPONSOR.md"><img src="assets/sponsorship/alipay-wechat.png" width="420" alt="支持可漫作者 Jackchen，左边是支付宝，右边是微信"></a>
+  <br>
+  <strong>左侧支付宝　·　右侧微信</strong>
+</p>
+
+**赞助完全自愿，所有功能都可以免费使用。** 给项目点一颗 Star、分享使用体验或在 Issues 里反馈问题，也是在帮我把可漫做得更好。
+
+谢谢每一位喜欢可漫的朋友。—— @Jackchen
+
+[查看赞助说明和原图](SPONSOR.md)
 
 ## 许可证与声明
 

@@ -37,8 +37,10 @@ local function removeTree(path)
     end
     if not lfs.attributes(path, "mode") then return true end
     if not ffiUtil.purgeDir then return nil, "directory cleanup unavailable" end
-    local ok, err = pcall(ffiUtil.purgeDir, path)
-    return ok and true or nil, err
+    local ok, result = pcall(ffiUtil.purgeDir, path)
+    if not ok or result == false then return nil end
+    if lfs.attributes(path, "mode") == "directory" then return lfs.rmdir(path) end
+    return true
 end
 
 local function readFile(path, max_bytes)
@@ -92,6 +94,8 @@ function Updater:new(options)
         current_version = assert(options.current_version, "current version required"),
         manifest_url = options.manifest_url or "",
         release_prefix = options.release_prefix or "",
+        release_manifest_url = options.release_manifest_url,
+        mirrors = options.mirrors or {},
         plugin_dir = options.plugin_dir or pluginDirFromSource(),
     }, self)
 end
@@ -101,27 +105,65 @@ function Updater:isConfigured()
         and self.release_prefix:match("^https://") ~= nil
 end
 
-function Updater:_manifestUrlAllowed(url)
-    return self:isConfigured() and url == self.manifest_url
+function Updater:sources()
+    local sources = {{
+        id = "releases", label = "GitHub Releases",
+        manifest = self.release_manifest_url or self.manifest_url,
+    }}
+    for _, mirror in ipairs(self.mirrors) do
+        if mirror.prefix:match("^https://[^/]+/.*$") and mirror.prefix:sub(-1) == "/" then
+            sources[#sources + 1] = {
+                id = mirror.id, label = mirror.label, prefix = mirror.prefix,
+                manifest = mirror.prefix .. "update.json",
+            }
+        end
+    end
+    return sources
 end
 
-function Updater:_packageUrlAllowed(url)
-    return self:isConfigured() and type(url) == "string"
-        and url:sub(1, #self.release_prefix) == self.release_prefix
+function Updater:sourcePreference()
+    local selected = self.settings:update().source
+    for _, source in ipairs(self:sources()) do
+        if source.id == selected then return source.id, source.label end
+    end
+    return "auto", "自动"
+end
+
+function Updater:_routes(checking)
+    local mode = self:sourcePreference()
+    local last = self.settings:update().last_source
+    local routes = {}
+    for _, source in ipairs(self:sources()) do
+        if mode == source.id then return { source } end
+        -- Keep Pages first for metadata. Only a fully installed ZIP earns priority.
+        if (checking and source.manifest == self.manifest_url)
+                or (not checking and source.id == last) then
+            table.insert(routes, 1, source)
+        else
+            routes[#routes + 1] = source
+        end
+    end
+    return routes
+end
+
+local function archiveName(version)
+    return "koocomic.koplugin-v" .. version .. ".zip"
 end
 
 function Updater:_validateManifest(data)
     if type(data) ~= "table" then return nil, "更新清单格式无效" end
     local version = tostring(data.version or "")
-    if not Util.compareVersions(version, version) then return nil, "版本号格式无效" end
+    if not version:match("^%d+%.%d+%.%d+$") then return nil, "版本号格式无效" end
     if data.channel ~= nil and data.channel ~= "stable" then return nil, "不是正式版更新" end
     if data.package_type ~= nil and data.package_type ~= "full" then
         return nil, "只支持完整更新包"
     end
     local package_url = data.package_url
-    if not self:_packageUrlAllowed(package_url) then return nil, "更新包地址不在允许范围内" end
+    if not self:isConfigured() or package_url ~= self.release_prefix .. "v" .. version .. "/" .. archiveName(version) then
+        return nil, "更新包地址不在允许范围内"
+    end
     local size = tonumber(data.size)
-    if not size or size <= 0 or size > self.MAX_PACKAGE_BYTES then
+    if not size or size <= 0 or size > self.MAX_PACKAGE_BYTES or size ~= math.floor(size) then
         return nil, "更新包大小无效"
     end
     local sha256 = tostring(data.sha256 or ""):lower():gsub("%s+", "")
@@ -140,11 +182,10 @@ function Updater:_validateManifest(data)
     }
 end
 
-function Updater:check()
-    if not self:isConfigured() then return nil, "not_configured" end
-    if not self:_manifestUrlAllowed(self.manifest_url) then return nil, "更新清单地址无效" end
+function Updater:_fetchManifest(url)
+    if not url:match("^https://") then return nil, "更新清单地址无效" end
     local response, err = self.api:requestOk{
-        url = self.manifest_url,
+        url = url,
         method = "GET",
         include_session = false,
         redirect = true,
@@ -152,17 +193,27 @@ function Updater:check()
             ["Accept"] = "application/json",
             ["User-Agent"] = "KooComic-KOReader-Updater/" .. tostring(self.current_version),
         },
-        block_timeout = 15,
-        total_timeout = 30,
+        block_timeout = 6,
+        total_timeout = 12,
     }
-    if not response then return nil, err end
+    if not response then return nil, err, true end
     if #(response.body or "") > self.MAX_MANIFEST_BYTES then
         return nil, "更新清单过大"
     end
     local ok, decoded = pcall(JSON.decode, response.body or "")
     if not ok then return nil, "无法解析更新清单" end
-    local release, validate_err = self:_validateManifest(decoded)
-    if not release then return nil, validate_err end
+    return self:_validateManifest(decoded)
+end
+
+function Updater:check()
+    if not self:isConfigured() then return nil, "not_configured" end
+    local release, err, unavailable
+    for _, source in ipairs(self:_routes(true)) do
+        release, err, unavailable = self:_fetchManifest(source.manifest)
+        if release then break end
+        if not unavailable then return nil, err end
+    end
+    if not release then return nil, err end
 
     local state = self.settings:update()
     state.last_auto_update_check_at = os.time()
@@ -248,18 +299,70 @@ function Updater:_extractPackage(archive_path, stage_path)
     return ok, err
 end
 
-function Updater:install(release, on_progress)
-    if not release or not self:_packageUrlAllowed(release.package_url) then
-        return nil, "更新信息无效"
+local function transient(err)
+    local msg = tostring(err):lower()
+    local code = tonumber(msg:match("^http (%d+)"))
+    if code then return code == 408 or code == 429 or (code >= 500 and code < 600) end
+    for _, token in ipairs({"timeout", "wantread", "wantwrite", "timed out", "closed",
+            "connection reset", "temporary failure", "connection refused"}) do
+        if msg:find(token, 1, true) then return true end
     end
-    local function report(stage, percent, current, total)
+    return false
+end
+
+function Updater:_downloadPackage(release, archive, report)
+    local failures = {}
+    for index, source in ipairs(self:_routes(false)) do
+        local url = source.prefix and source.prefix .. archiveName(release.version) or release.package_url
+        local stage = (index == 1 and "正在连接 " or "切换至 ") .. source.label
+        for attempt = 1, 2 do
+            if attempt == 2 then stage = "正在重试 " .. source.label end
+            -- Each attempt uses a fresh file sink, with no bytes from a previous route.
+            report(stage, 0, true)
+            local first_chunk = true
+            local ok, err, _, kind = self.api:download(url, archive, {
+                total = release.size,
+                max_bytes = self.MAX_PACKAGE_BYTES,
+                block_timeout = 10,
+                total_timeout = 30,
+                headers = {
+                    ["Accept"] = "application/zip, application/octet-stream",
+                    ["User-Agent"] = "KooComic-KOReader-Updater/" .. tostring(self.current_version),
+                },
+                on_progress = function(current)
+                    report("正在下载 · " .. source.label, current, first_chunk)
+                    first_chunk = false
+                end,
+            })
+            if ok then return source.id end
+            removeFile(archive)
+            if kind == "local" or kind == "cancelled" or err == "cancelled" then return nil, err end
+            if attempt == 2 or not transient(err) then
+                local reason = transient(err) and "重试后仍无法下载"
+                    or tostring(err):match("^HTTP %d+") or "连接失败"
+                failures[#failures + 1] = source.label .. " " .. reason
+                break
+            end
+        end
+    end
+    return nil, table.concat(failures, "\n") .. "\n请稍后重试，或在设置中切换更新线路。"
+end
+
+function Updater:install(release, on_progress)
+    local validated, validation_error = self:_validateManifest(release)
+    if not validated then return nil, validation_error end
+    release = validated
+    if Util.compareVersions(release.version, self.current_version) ~= 1 then
+        return nil, "更新版本必须高于当前版本"
+    end
+    local pending = self.settings:update().pending_version
+    if pending and Util.compareVersions(pending, self.current_version) == 1
+            and lfs.attributes(self.plugin_dir .. ".backup", "mode") then
+        return nil, "请先重启 KOReader 完成上次更新"
+    end
+    local function report(stage, current, force)
         if on_progress then
-            on_progress{
-                stage = stage,
-                percent = percent,
-                current = current or 0,
-                total = total or 0,
-            }
+            on_progress{stage = stage, current = current, total = release.size, force = force}
         end
     end
 
@@ -267,24 +370,12 @@ function Updater:install(release, on_progress)
     local archive = base .. "/koocomic-update.zip"
     local stage = base .. "/stage"
     removeFile(archive)
-    removeTree(stage)
+    if not removeTree(stage) then return nil, "无法清理上次更新的临时目录" end
     ensureDirectory(base)
     ensureDirectory(stage)
-
-    report("正在下载更新包", 2, 0, release.size)
-    local ok, err = self.api:download(release.package_url, archive, {
-        total = release.size,
-        max_bytes = self.MAX_PACKAGE_BYTES,
-        headers = {
-            ["Accept"] = "application/zip, application/octet-stream",
-            ["User-Agent"] = "KooComic-KOReader-Updater/" .. tostring(self.current_version),
-        },
-        on_progress = function(current, total)
-            local ratio = total > 0 and math.min(1, current / total) or 0
-            report("正在下载更新包", math.floor(2 + ratio * 68), current, total)
-        end,
-    })
-    if not ok then removeFile(archive); removeTree(stage); return nil, err end
+    if lfs.attributes(stage, "mode") ~= "directory" then return nil, "无法创建更新临时目录" end
+    local source_id, err = self:_downloadPackage(release, archive, report)
+    if not source_id then removeFile(archive); removeTree(stage); return nil, err end
 
     local archive_size = lfs.attributes(archive, "size")
     local size = tonumber(archive_size) or 0
@@ -292,14 +383,14 @@ function Updater:install(release, on_progress)
         removeFile(archive); removeTree(stage)
         return nil, "更新包大小校验失败"
     end
-    report("正在校验 SHA-256", 76)
+    report("下载完成，正在校验 SHA-256")
     local actual, hash_err = sha256File(archive)
     if not actual or actual:lower() ~= release.sha256 then
         removeFile(archive); removeTree(stage)
         return nil, hash_err or "SHA-256 校验失败"
     end
 
-    report("正在安全解压", 86)
+    report("正在安全解压")
     local unpacked, unpack_err = self:_extractPackage(archive, stage)
     removeFile(archive)
     if not unpacked then removeTree(stage); return nil, unpack_err end
@@ -313,23 +404,28 @@ function Updater:install(release, on_progress)
         return nil, "更新包结构或版本号不正确"
     end
 
-    report("正在备份并安装", 96)
+    report("正在备份并安装")
     local backup = self.plugin_dir .. ".backup"
-    removeTree(backup)
+    if not removeTree(backup) then
+        removeTree(stage)
+        return nil, "无法准备旧版备份，未更换插件"
+    end
     local moved_old, old_err = os.rename(self.plugin_dir, backup)
     if not moved_old then removeTree(stage); return nil, old_err or "无法备份当前插件" end
-    local moved_new, new_err = os.rename(staged_plugin, self.plugin_dir)
+    local moved_new = os.rename(staged_plugin, self.plugin_dir)
     if not moved_new then
-        os.rename(backup, self.plugin_dir)
+        local restored = os.rename(backup, self.plugin_dir)
         removeTree(stage)
-        return nil, new_err or "无法启用新版本，已恢复旧版本"
+        if not restored then return nil, "自动恢复失败，请从 koocomic.koplugin.backup 恢复旧版本" end
+        return nil, "无法启用新版本，已恢复旧版本"
     end
     removeTree(stage)
     local state = self.settings:update()
     state.pending_version = release.version
+    state.last_source = source_id
     state.available = nil
     self.settings:flush()
-    report("安装完成", 100)
+    report("安装完成")
     return true
 end
 

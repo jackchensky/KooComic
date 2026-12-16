@@ -14,6 +14,7 @@ function Downloader:new(options)
         api = assert(options.api, "api required"),
         library = assert(options.library, "library required"),
         storage = assert(options.storage, "storage required"),
+        settings = options.settings,
         active = false,
         cancelled = false,
         on_changed = options.on_changed,
@@ -25,6 +26,16 @@ function Downloader:isActive()
 end
 
 function Downloader:open(path)
+    -- Mark that this reading session was launched from the comic shelf, so the
+    -- reader-side plugin instance returns here on close instead of dropping the
+    -- user onto the KOReader file browser. The flag is read after ReaderUI
+    -- rebuilds the plugin, so it must be flushed to disk before showReader.
+    -- The flag holds this book's path, so a leftover flag (e.g. after a crash)
+    -- never sends a different book back to the shelf.
+    if self.settings then
+        self.settings:ui().return_to_shelf = Util.normalizePath(path) or true
+        self.settings:flush()
+    end
     ReaderUI:showReader(path)
 end
 

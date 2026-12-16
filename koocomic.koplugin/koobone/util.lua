@@ -117,5 +117,18 @@ function Util.cleanMessage(value, limit)
     return text
 end
 
+-- Canonical form of a book path, used to tell whether the open book is the
+-- one launched from the shelf. Falls back to the raw path when realpath is
+-- unavailable or the file is gone.
+function Util.normalizePath(path)
+    if type(path) ~= "string" or path == "" then return nil end
+    local ok, ffiUtil = pcall(require, "ffi/util")
+    if ok and ffiUtil and ffiUtil.realpath then
+        local real_ok, real = pcall(ffiUtil.realpath, path)
+        if real_ok and type(real) == "string" and real ~= "" then return real end
+    end
+    return path
+end
+
 return Util
 

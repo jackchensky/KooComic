@@ -1,4 +1,5 @@
 local ButtonDialog = require("ui/widget/buttondialog")
+local DocSettings = require("docsettings")
 local InfoMessage = require("ui/widget/infomessage")
 local Menu = require("ui/widget/menu")
 local MultiInputDialog = require("ui/widget/multiinputdialog")
@@ -22,9 +23,10 @@ function Bookshelf:new(options)
         on_downloads = options.on_downloads,
         on_account = options.on_account,
         on_settings = options.on_settings,
+        on_closed = options.on_closed,
         query = "",
         sort_mode = "recent",
-        filter_mode = "all",
+        filter_mode = options.settings.ui and (options.settings:ui().last_filter or "all") or "all",
         cover_generation = 0,
         grid_view = nil,
     }, self)
@@ -35,6 +37,24 @@ local function progress(item)
     local total = tonumber(item.count_page) or 0
     if total <= 0 then return 0 end
     return math.max(0, math.min(100, current / total * 100))
+end
+
+-- Reading percentage KOReader saved next to the downloaded EPUB, 0..100, or
+-- nil when this device never opened the book. This reflects local Kindle
+-- reading, unlike item.last_readpage which comes from the KOOBONE server.
+function Bookshelf:_localPercent(item)
+    if not item or item._koobone_series then return nil end
+    if not self.storage:isDownloaded(item) then return nil end
+    local path = self.storage:itemPath(item)
+    if not path or not DocSettings:hasSidecarFile(path) then return nil end
+    local ok, value = pcall(function()
+        local ds = DocSettings:open(path)
+        local pct = ds and ds:readSetting("percent_finished")
+        if ds and ds.close then ds:close() end
+        return pct
+    end)
+    if not ok or type(value) ~= "number" then return nil end
+    return math.max(0, math.min(100, math.floor(value * 100 + 0.5)))
 end
 
 local function seriesName(item)
@@ -205,16 +225,24 @@ function Bookshelf:_prepareCachedCovers(books)
 end
 
 function Bookshelf:_currentBook()
+    local last_key = self.settings:ui().last_read_key
+    if last_key then
+        for _, item in ipairs(self.library.items or {}) do
+            if self.storage:itemKey(item) == last_key then
+                return item, "reading"
+            end
+        end
+    end
     local first
     for _, item in ipairs(self.library.items or {}) do
         first = first or item
-        local value = progress(item)
+        local value = self:_localPercent(item) or progress(item)
         if value > 0 and value < 100 and self.storage:isDownloaded(item) then
             return item, "reading"
         end
     end
     for _, item in ipairs(self.library.items or {}) do
-        local value = progress(item)
+        local value = self:_localPercent(item) or progress(item)
         if value > 0 and value < 100 then return item, "reading" end
     end
     if first then return first, "start" end
@@ -264,15 +292,27 @@ function Bookshelf:_gridOptions(books)
         current_book._koobone_preview_left, current_book._koobone_preview_right =
             self.reading_preview:paths(current_book)
     end
+    -- Local reading progress for every card and the hero; recomputed each render
+    -- so it stays fresh after a reading session returns to the shelf.
+    for _, book in ipairs(books) do
+        book._koobone_local_percent = self:_localPercent(book)
+    end
+    if current_book then
+        current_book._koobone_local_percent = self:_localPercent(current_book)
+    end
     local breadcrumbs
     local function showAllBooks()
         self.series_key, self.series_name = nil, nil
         self.filter_mode = "all"
+        self.settings:ui().last_filter = "all"
+        self.settings:flush()
         self:_render()
     end
     local function showAllWorks()
         self.series_key, self.series_name = nil, nil
         self.filter_mode = "works"
+        self.settings:ui().last_filter = "works"
+        self.settings:flush()
         self:_render()
     end
     if self.series_key then
@@ -339,6 +379,8 @@ function Bookshelf:_gridOptions(books)
         on_quick_filter = function(mode)
             self.series_key, self.series_name = nil, nil
             self.filter_mode = mode
+            self.settings:ui().last_filter = mode
+            self.settings:flush()
             self:_render()
         end,
         on_downloads = self.on_downloads,
@@ -457,6 +499,7 @@ function Bookshelf:show(books)
             self.menu = nil
             self.cover_generation = self.cover_generation + 1
         end
+        if view and not view.closing_for_reader and self.on_closed then self.on_closed() end
     end
     local ok, result = pcall(BookshelfGrid.show, options)
     if not ok or not result then
@@ -538,6 +581,8 @@ function Bookshelf:showFilter()
     local function choose(mode)
         self.series_key, self.series_name = nil, nil
         self.filter_mode = mode
+        self.settings:ui().last_filter = mode
+        self.settings:flush()
         UIManager:close(dialog)
         self:_render()
     end
@@ -591,6 +636,8 @@ function Bookshelf:showQuickFilterSettings()
                 if self.filter_mode ~= "all" and selected[self.filter_mode] ~= true then
                     self.filter_mode = "all"
                     self.series_key, self.series_name = nil, nil
+                    ui.last_filter = "all"
+                    self.settings:flush()
                 end
                 UIManager:close(dialog)
                 self:_render()

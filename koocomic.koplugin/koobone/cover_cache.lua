@@ -89,9 +89,23 @@ function CoverCache:path(item)
     return ffiUtil.joinPath(self.directory, hash(key) .. "." .. extension(url))
 end
 
+local function usable(path)
+    return path and fileSize(path) > 0 and looksLikeImage(path) and path or nil
+end
+
 function CoverCache:localPath(item)
     local path = self:path(item)
-    if path and fileSize(path) > 0 and looksLikeImage(path) then return path end
+    if path then return usable(path) end
+    -- The offline library cache deliberately drops cover URLs, so the exact
+    -- extension is unknown there. Covers are keyed by file_md5/vol_id, which
+    -- is still enough to find a previously downloaded image.
+    local key = item and (item.file_md5 or item.vol_id)
+    if not key then return nil end
+    local base = ffiUtil.joinPath(self.directory, hash(key))
+    for _, ext in ipairs({ "jpg", "png", "webp", "gif" }) do
+        local found = usable(base .. "." .. ext)
+        if found then return found end
+    end
     return nil
 end
 

@@ -103,6 +103,13 @@ pathlib.Path(markdown_path).write_text("\n".join(markdown) + "\n", encoding="utf
 PY
 
 cp "$PAGES_DIR/update.json" "$RELEASE_DIR/update.json"
+# Optional illustrated GitHub notes. Keep the on-device manifest compact.
+if [[ -f "$PROJECT_DIR/release-notes/v${VERSION}.md" ]]; then
+    cp "$PROJECT_DIR/release-notes/v${VERSION}.md" "$RELEASE_DIR/release-notes.md"
+fi
+# Publish the exact same bytes. The canonical package_url still serves old plugins.
+cp "$RELEASE_DIR/$ARCHIVE_NAME" "$PAGES_DIR/$ARCHIVE_NAME"
+cmp "$RELEASE_DIR/$ARCHIVE_NAME" "$PAGES_DIR/$ARCHIVE_NAME"
 
 echo "Created $RELEASE_DIR/$ARCHIVE_NAME"
 echo "SHA-256 $SHA256"

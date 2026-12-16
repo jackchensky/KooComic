@@ -1,5 +1,7 @@
 package.path = "./koocomic.koplugin/?.lua;./koocomic.koplugin/?/init.lua;" .. package.path
 
+package.preload["docsettings"] = function() return {} end
+package.preload["logger"] = function() return { info = function() end, warn = function() end } end
 local function class()
     local object = {}
     function object:extend(fields)
@@ -163,7 +165,7 @@ G_reader_settings = {
 }
 
 local Plugin = dofile("koocomic.koplugin/main.lua")
-assert(Plugin.version == "0.4.3")
+assert(Plugin.version == "0.4.5")
 local instance = Plugin:new{
     ui = { menu = { registerToMainMenu = function() end } },
 }
@@ -171,5 +173,28 @@ instance:init()
 assert(instance.settings ~= nil)
 assert(instance.downloader ~= nil)
 assert(instance.updater ~= nil)
+local shown
+require("ui/uimanager").show = function(_, widget) shown = widget end
+require("koobone.ui.settings").show{
+    settings = instance.settings, updater = instance.updater, updater_ui = instance.updater_ui,
+    storage = { downloadDir = function() return "/tmp" end }, version = Plugin.version,
+}
+local function choose(label)
+    for _, row in ipairs(shown.buttons) do
+        for _, button in ipairs(row) do
+            if button.text:find(label, 1, true) then return button.callback() end
+        end
+    end
+    error("Missing choice " .. label)
+end
+choose("更新线路：自动")
+choose("GitHub Pages")
+assert(instance.settings:update().source == "pages")
+choose("更新线路：Pages")
+choose("GitHub Releases")
+assert(instance.settings:update().source == "releases")
+choose("更新线路：Releases")
+choose("自动切换")
+assert(instance.settings:update().source == "auto")
 
 print("plugin load spec: OK")

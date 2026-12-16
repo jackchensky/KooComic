@@ -5,7 +5,7 @@ Settings.__index = Settings
 
 local function defaults()
     return {
-        schema_version = 5,
+        schema_version = 6,
         account = {
             api_key = nil,
             sess_key = nil,
@@ -28,6 +28,8 @@ local function defaults()
             -- checks the manifest and shows a prompt; installation still
             -- requires explicit user confirmation.
             auto_check_enabled = true,
+            source = "auto",
+            last_source = "",
             last_auto_update_check_at = 0,
             last_update_prompt_date = "",
             update_prompt_later_count = 0,
@@ -37,6 +39,9 @@ local function defaults()
             pending_version = nil,
         },
         ui = {
+            auto_refresh_library = true,
+            last_filter = "all",
+            last_read_key = nil,
             portrait_columns = 4,
             portrait_rows = 3,
             landscape_columns = 4,
@@ -111,7 +116,7 @@ function Settings:load()
         data.ui.portrait_columns = 4
         data.ui.portrait_rows = 3
     end
-    data.schema_version = 5
+    data.schema_version = 6
     self.data = data
     self:flush()
 end
@@ -165,6 +170,8 @@ end
 
 function Settings:logout()
     self:account().api_key = nil
+    self.data.library_cache = nil
+    self:ui().last_read_key = nil
     self:clearSession()
     self:clearPassword()
 end
