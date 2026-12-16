@@ -28,8 +28,8 @@ trap cleanup EXIT
 META_VERSION="$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$PLUGIN_DIR/_meta.lua")"
 CODE_VERSION="$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$PLUGIN_DIR/koobone/plugin_version.lua")"
 
-if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "Version must use X.Y.Z format" >&2
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+    echo "Version must use X.Y.Z or X.Y.Z.N format" >&2
     exit 1
 fi
 if [[ "$META_VERSION" != "$VERSION" || "$CODE_VERSION" != "$VERSION" ]]; then

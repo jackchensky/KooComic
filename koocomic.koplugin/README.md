@@ -1,4 +1,6 @@
-# KooComic·可漫 for KOReader v0.4.5
+# KooComic·可漫 for KOReader v0.4.5.1
+
+本次补丁为「账号」和「设置」主弹窗添加了右上角 ×，底部的「关闭」仍然可用。旧版 KOReader 如果不支持自定义设置标题栏，会保留原设置弹窗。
 
 KooComic·可漫由 Jackchen 独立开发和维护，依照 KOOBONE 提供的 API Key 接口方案连接用户个人漫画书库，让用户可以在 Kindle/KOReader 上浏览、下载并阅读自己的漫画。
 

@@ -95,14 +95,17 @@ end
 
 function Util.compareVersions(left, right)
     local function parse(value)
-        local major, minor, patch = tostring(value or ""):match(
-            "^v?(%d+)%.(%d+)%.(%d+)$")
+        local version = tostring(value or "")
+        local major, minor, patch, hotfix = version:match("^v?(%d+)%.(%d+)%.(%d+)%.(%d+)$")
+        if not major then
+            major, minor, patch = version:match("^v?(%d+)%.(%d+)%.(%d+)$")
+        end
         if not major then return nil end
-        return { tonumber(major), tonumber(minor), tonumber(patch) }
+        return { tonumber(major), tonumber(minor), tonumber(patch), tonumber(hotfix) or 0 }
     end
     local a, b = parse(left), parse(right)
     if not a or not b then return nil end
-    for i = 1, 3 do
+    for i = 1, 4 do
         if a[i] < b[i] then return -1 end
         if a[i] > b[i] then return 1 end
     end

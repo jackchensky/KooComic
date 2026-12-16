@@ -35,6 +35,12 @@ assert(Util.compareVersions("0.2.0", "0.1.0") == 1)
 assert(Util.compareVersions("0.2.0", "0.2.0") == 0)
 assert(Util.compareVersions("0.1.0", "0.2.0") == -1)
 assert(Util.compareVersions("invalid", "0.2.0") == nil)
+assert(Util.compareVersions("0.4.5", "0.4.5.1") == -1)
+assert(Util.compareVersions("v0.4.5.1", "0.4.5") == 1)
+assert(Util.compareVersions("0.4.6", "0.4.5.1") == 1)
+assert(Util.compareVersions("0.4.5.10", "0.4.5.2") == 1)
+assert(Util.compareVersions("0.4.5.", "0.4.5") == nil)
+assert(Util.compareVersions("0.4.5.1.2", "0.4.5") == nil)
 
 local update_state = {
     auto_check_enabled = true,

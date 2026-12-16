@@ -19,6 +19,7 @@ function AccountUI.show(options)
     local dialog
     dialog = InfoPanel:new{
         title = "账号管理",
+        show_close_icon = true,
         subtitle = "KOOBONE 连接状态",
         body = body,
         text_size = settings:ui().text_size,

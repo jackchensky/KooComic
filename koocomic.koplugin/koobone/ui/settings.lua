@@ -2,7 +2,10 @@ local ButtonDialog = require("ui/widget/buttondialog")
 local ConfirmBox = require("ui/widget/confirmbox")
 local InfoMessage = require("ui/widget/infomessage")
 local MultiInputDialog = require("ui/widget/multiinputdialog")
+local TextBoxWidget = require("ui/widget/textboxwidget")
 local UIManager = require("ui/uimanager")
+local VerticalGroup = require("ui/widget/verticalgroup")
+local dialogHeader = require("koobone.ui.dialog_header")
 local pathchooser_available, PathChooser = pcall(require, "ui/widget/pathchooser")
 
 local SettingsUI = {}
@@ -26,9 +29,8 @@ function SettingsUI.show(options)
     else
         reminder = "关闭"
     end
-    local title = table.concat({
-        "KooComic·可漫设置",
-        "",
+    local title = "KooComic·可漫设置"
+    local summary = table.concat({
         "竖屏书架：" .. tostring(ui.portrait_columns) .. " 列 × " .. tostring(ui.portrait_rows) .. " 行",
         "横屏书架：" .. tostring(ui.landscape_columns) .. " 列 × " .. tostring(ui.landscape_rows) .. " 行",
         "界面文字：" .. text_size_label,
@@ -186,8 +188,10 @@ function SettingsUI.show(options)
         }
         UIManager:show(menu)
     end
+    local function closeDialog() UIManager:close(dialog) end
+    local custom_header = ButtonDialog.addWidget and ButtonDialog.getAddedWidgetAvailableWidth
     dialog = ButtonDialog:new{
-        title = title,
+        title = not custom_header and (title .. "\n\n" .. summary) or nil,
         buttons = {
             { { text = ui.auto_refresh_library and "进入书架自动刷新：开" or "进入书架自动刷新：关",
                 callback = function()
@@ -282,11 +286,19 @@ function SettingsUI.show(options)
             {
                 {
                     text = "关闭",
-                    callback = function() UIManager:close(dialog) end,
+                    callback = closeDialog,
                 },
             },
         },
     }
+    if custom_header then
+        local width = dialog:getAddedWidgetAvailableWidth()
+        dialog:addWidget(VerticalGroup:new{
+            not_focusable = true,
+            dialogHeader{ title = title, face = dialog.info_face, width = width, on_close = closeDialog },
+            TextBoxWidget:new{ text = summary, width = width, face = dialog.info_face, alignment = "left" },
+        })
+    end
     UIManager:show(dialog)
     return dialog
 end

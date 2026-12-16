@@ -19,7 +19,6 @@ end
 
 local Widget = class()
 local noop_widget_modules = {
-    "ui/widget/buttondialog",
     "ui/widget/checkbutton",
     "ui/widget/confirmbox",
     "ui/widget/infomessage",
@@ -45,6 +44,12 @@ local noop_widget_modules = {
 }
 for _, name in ipairs(noop_widget_modules) do
     package.preload[name] = function() return Widget end
+end
+package.preload["ui/widget/buttondialog"] = function()
+    return Widget:extend{
+        getAddedWidgetAvailableWidth = function() return 440 end,
+        addWidget = function(self, widget) self.added = widget end,
+    }
 end
 package.preload["ui/widget/container/widgetcontainer"] = function() return Widget end
 package.preload["ui/gesturerange"] = function() return Widget end
@@ -165,7 +170,7 @@ G_reader_settings = {
 }
 
 local Plugin = dofile("koocomic.koplugin/main.lua")
-assert(Plugin.version == "0.4.5")
+assert(Plugin.version == "0.4.5.1")
 local instance = Plugin:new{
     ui = { menu = { registerToMainMenu = function() end } },
 }
@@ -173,8 +178,9 @@ instance:init()
 assert(instance.settings ~= nil)
 assert(instance.downloader ~= nil)
 assert(instance.updater ~= nil)
-local shown
+local shown, closed
 require("ui/uimanager").show = function(_, widget) shown = widget end
+require("ui/uimanager").close = function(_, widget) closed = widget end
 require("koobone.ui.settings").show{
     settings = instance.settings, updater = instance.updater, updater_ui = instance.updater_ui,
     storage = { downloadDir = function() return "/tmp" end }, version = Plugin.version,
@@ -187,7 +193,13 @@ local function choose(label)
     end
     error("Missing choice " .. label)
 end
+local first_settings = shown
+local header = shown.added[1]
+assert(header[2][1].text == "KooComic·可漫设置" and header[3][1].file:match("icons/x%.svg$"))
+assert(header[2].dimen.w + header[3].dimen.w == 440)
+assert(shown.added[2].text:find("下载目录：/tmp", 1, true) and shown.added[2].width == 440)
 choose("更新线路：自动")
+assert(not shown.added)
 choose("GitHub Pages")
 assert(instance.settings:update().source == "pages")
 choose("更新线路：Pages")
@@ -196,5 +208,8 @@ assert(instance.settings:update().source == "releases")
 choose("更新线路：Releases")
 choose("自动切换")
 assert(instance.settings:update().source == "auto")
+assert(shown ~= first_settings)
+closed = nil
+assert(shown.added[1][3]:onTapCloseIcon() and closed == shown)
 
 print("plugin load spec: OK")

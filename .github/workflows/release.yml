@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.value }}
+      manual_only: ${{ steps.version.outputs.manual_only }}
     steps:
       - name: Check out source
         uses: actions/checkout@v6
@@ -26,7 +27,12 @@ jobs:
       - name: Read tag version
         id: version
         shell: bash
-        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          # Older clients reject four-part versions on both automatic update routes.
+          if [[ "$GITHUB_REF_NAME" == v*.*.*.* ]]; then
+            echo "manual_only=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Check repository for sensitive runtime files
         shell: bash
@@ -42,22 +48,29 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          MANUAL_ONLY: ${{ steps.version.outputs.manual_only }}
         run: |
+          update_args=(dist/release/update.json)
+          if [[ "$MANUAL_ONLY" == true ]]; then
+            update_args=(--latest=false)
+          fi
           gh release create "$GITHUB_REF_NAME" \
             dist/release/koocomic.koplugin-v${{ steps.version.outputs.value }}.zip \
             dist/release/koocomic.koplugin-v${{ steps.version.outputs.value }}.zip.sha256 \
-            dist/release/update.json \
+            "${update_args[@]}" \
             --verify-tag \
             --notes-file dist/release/release-notes.md \
             --title "KooComic·可漫 v${{ steps.version.outputs.value }}"
 
       - name: Upload fixed update manifest for GitHub Pages
+        if: steps.version.outputs.manual_only != 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist/pages
 
   deploy-manifest:
     needs: build
+    if: needs.build.outputs.manual_only != 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

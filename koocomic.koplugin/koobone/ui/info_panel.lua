@@ -55,13 +55,23 @@ function InfoPanel:init()
     local title_height, subtitle_height = Metrics.dp(44), Metrics.dp(28)
     local min_body_height = Metrics.dp(75)
 
-    local title = TextBoxWidget:new{
-        text = tostring(self.title or "KooComic·可漫"),
-        face = Metrics.face("ffont", 22, self.text_size),
-        bold = true, width = content_width, height = title_height,
-        height_adjust = false, height_overflow_show_ellipsis = true,
-        alignment = "center",
-    }
+    local title_text = tostring(self.title or "KooComic·可漫")
+    local title_face = Metrics.face("ffont", 22, self.text_size)
+    local title
+    if self.show_close_icon then
+        local dialogHeader = require("koobone.ui.dialog_header")
+        title = dialogHeader{
+            title = title_text, face = title_face, width = content_width, centered = true,
+            on_close = function() self:close() end,
+        }
+    else
+        title = TextBoxWidget:new{
+            text = title_text, face = title_face,
+            bold = true, width = content_width, height = title_height,
+            height_adjust = false, height_overflow_show_ellipsis = true,
+            alignment = "center",
+        }
+    end
     local subtitle
     if self.subtitle and self.subtitle ~= "" then
         subtitle = TextBoxWidget:new{
